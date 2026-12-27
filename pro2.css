@@ -1,0 +1,6 @@
+.logo{display:block;width:84px;margin:0 auto 8px;border-radius:20px}
+.av{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid var(--saffron)}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:8px 0}canvas{vertical-align:middle;border-radius:6px}
+.badge{padding:6px 12px;border:1px solid var(--line);border-radius:20px;opacity:.4}.badge.on{opacity:1;border-color:var(--saffron)}
+.confetti{position:fixed;top:-12px;width:8px;height:12px;pointer-events:none;animation:fall 2.4s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
