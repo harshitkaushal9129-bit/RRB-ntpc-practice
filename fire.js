@@ -42,3 +42,44 @@ home=function(){
 };
 const result3=result;
 result=function(){result3();push()};
+const ERR={'auth/password-does-not-meet-requirements':'Password mein neeche likhi sabhi shartein poori karein.','auth/email-already-in-use':'Is email se account pehle se hai. Login karein.','auth/invalid-credential':'Email ya password galat hai.','auth/invalid-email':'Email sahi nahi hai.','auth/missing-email':'Pehle email likhein.','auth/too-many-requests':'Bahut koshish ho gayi. Thodi der baad try karein.','auth/network-request-failed':'Internet check karein.','auth/operation-not-allowed':'Yeh login tareeka Firebase console mein ON nahi hai.','auth/unauthorized-domain':'Is website ka domain Firebase mein jodein.'};
+const RULES=[[/.{8,}/,'8+ akshar'],[/[A-Z]/,'Bada akshar (A-Z)'],[/[a-z]/,'Chhota akshar (a-z)'],[/\d/,'Number (0-9)'],[/[^A-Za-z0-9]/,'Chinh (@#!$)']];
+let mode='in';
+loginPage=function(){
+ clearInterval(tick);if(auth.currentUser)return enter(auth.currentUser);
+ const reg=mode==='reg';let pic='',code='';
+ app.innerHTML=`<div class="box narrow"><img class="logo" src="icon-192.png" alt=""><h2>${reg?'Naya account banayein':'Candidate Login'}</h2>
+ <div class="switch"><button data-m="in" class="${reg?'alt':''}">Login</button><button data-m="reg" class="${reg?'':'alt'}">Registration</button></div>
+ ${reg?'<input type="text" id="nm" placeholder="Poora naam" maxlength="30" autocomplete="name">':''}
+ <input type="email" id="u" placeholder="Email" autocomplete="email">
+ <input type="password" id="p" placeholder="Password" autocomplete="${reg?'new':'current'}-password">
+ ${reg?`<div class="rules">${RULES.map(r=>`<span>${r[1]}</span>`).join('')}</div><input type="password" id="p2" placeholder="Password dobara likhein" autocomplete="new-password">`:''}
+ <label class="show"><input type="checkbox" id="sh"> Password dikhayein</label>
+ ${reg?'<label class="show">Photo (optional)<input type="file" id="ph" accept="image/*"></label><div id="pv"></div><canvas id="cv" width="170" height="46" aria-label="Captcha"></canvas> <button class="alt" id="rc">Naya code</button><input type="text" id="cap" placeholder="Captcha likhein" autocomplete="off">':''}
+ <p class="err" id="e" role="status"></p><button class="wide" id="ok">${reg?'Account banayein':'Login'}</button>
+ <button class="alt wide" id="gg">Google se login</button>${reg?'':'<button class="link" id="fp">Password bhool gaye?</button>'}</div>`;
+ const say=m=>$('#e')&&($('#e').textContent=m),fail=x=>say(ERR[x.code]||'Nahi ho paya: '+(x.code||x.message));
+ const mail=()=>$('#u').value.trim().toLowerCase();
+ all('[data-m]',b=>b.onclick=()=>{mode=b.dataset.m;loginPage()});
+ $('#sh').onchange=e=>all('#p,#p2',i=>i.type=e.target.checked?'text':'password');
+ $('#gg').onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(r=>enter(r.user)).catch(fail);
+ app.querySelector('.narrow').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')$('#ok').click()};
+ if(!reg){
+  $('#ok').onclick=()=>auth.signInWithEmailAndPassword(mail(),$('#p').value).then(r=>enter(r.user)).catch(fail);
+  $('#fp').onclick=()=>auth.sendPasswordResetEmail(mail()).then(()=>say('Reset link email par bhej diya.')).catch(fail);
+  return;
+ }
+ const draw1=()=>{code=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('');const g=$('#cv').getContext('2d');g.fillStyle='#e8efff';g.fillRect(0,0,170,46);g.font='bold 26px monospace';g.fillStyle='#1e3a8a';[...code].forEach((c,i)=>g.fillText(c,14+i*31,30+Math.random()*8));g.strokeStyle='#f59e0b';for(let i=0;i<6;i++){g.beginPath();g.moveTo(0,Math.random()*46);g.lineTo(170,Math.random()*46);g.stroke()}};
+ draw1();$('#rc').onclick=draw1;
+ $('#p').oninput=e=>app.querySelectorAll('.rules span').forEach((s,i)=>s.classList.toggle('ok',RULES[i][0].test(e.target.value)));
+ $('#ph').onchange=async e=>{try{const b=await createImageBitmap(e.target.files[0]),c=document.createElement('canvas'),m=Math.min(b.width,b.height);c.width=c.height=128;c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,128,128);pic=c.toDataURL('image/jpeg',.8);$('#pv').innerHTML=`<img class="av" alt="Photo preview" src="${pic}">`}catch{say('Photo nahi khul payi.')}};
+ $('#ok').onclick=async()=>{
+  const name=$('#nm').value.trim(),p=$('#p').value;
+  if(name.length<2)return say('Apna naam likhein.');
+  if(!RULES.every(r=>r[0].test(p)))return say(ERR['auth/password-does-not-meet-requirements']);
+  if(p!==$('#p2').value)return say('Dono password alag hain.');
+  if($('#cap').value.trim().toUpperCase()!==code)return say('Captcha galat hai.');
+  $('#ok').disabled=true;
+  try{const r=await auth.createUserWithEmailAndPassword(mail(),p);await r.user.updateProfile({displayName:name});user=r.user.email;if(pic)put('pic',pic);mode='in';home()}catch(x){fail(x);if($('#ok'))$('#ok').disabled=false}
+ };
+};
