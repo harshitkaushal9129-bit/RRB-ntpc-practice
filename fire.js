@@ -1,0 +1,44 @@
+firebase.initializeApp({apiKey:"AIzaSyAsSV2NvqEyXEk92xHNfi9MCPbQxPDvm8g",authDomain:"competitive-exams-by-kaushalji.firebaseapp.com",databaseURL:"https://competitive-exams-by-kaushalji-default-rtdb.firebaseio.com",projectId:"competitive-exams-by-kaushalji",storageBucket:"competitive-exams-by-kaushalji.firebasestorage.app",messagingSenderId:"951680951005",appId:"1:951680951005:web:30249188aed477c6e37134"});
+const auth=firebase.auth(),db=firebase.database(),SYNC=['hist','stats','wrong','topic','srs','book','exam','pic'];
+SPLIT[200]=[80,60,60];
+TOPICS.push(...[['anupaat','Ratio','Total ko (a+b) se bhaag dein'],['chhoot','Discount','Mulya × (100 − chhoot) / 100'],['saath mein','Time & Work','ab / (a + b)'],['aayat','Area','Lambai × chaudai'],['chakravriddhi','Compound Interest','10% 2 saal = 21% badhat'],['Saral','Simplification','Pehle guna, phir jod'],['ulta','Word','Aakhri akshar se padhein'],['din baad','Calendar','Din ko 7 se bhaag, shesh jodein'],['ghadi','Clock','Har ghante ke beech 30°'],['akshar-mala','Alphabet','E5 J10 O15 T20 Y25'],['Agla ank','GP Series','Har pad ka anupaat dekhein'],['umar','Age','Pehle aaj ki umar nikaalein']].map(([r,n,t])=>[new RegExp(r),n,t]));
+const push=()=>{const u=auth.currentUser;if(!u)return;db.ref('users/'+u.uid).set(JSON.stringify(Object.fromEntries(SYNC.map(k=>[k,get(k,null)])))).catch(()=>{});
+ const st=get('stats',[]);if(st.length)db.ref('leaderboard/'+u.uid).set({name:(u.displayName||'Student').slice(0,30),score:Math.max(...st.map(s=>s.p))}).catch(()=>{})};
+async function enter(u){
+ user=u.email;
+ try{const v=(await db.ref('users/'+u.uid).get()).val();if(v)for(const[k,x]of Object.entries(JSON.parse(v)))if(x!=null&&SYNC.includes(k))put(k,x)}catch{}
+ home();
+}
+const off=auth.onAuthStateChanged(u=>{off();if(u&&POOL.length)enter(u)});
+loginPage=function(){
+ clearInterval(tick);if(auth.currentUser)return enter(auth.currentUser);
+ const code=Math.random().toString(36).slice(2,7).toUpperCase().replace(/[O0]/g,'K');let pic='';
+ app.innerHTML=`<div class="box narrow"><img class="logo" src="icon-192.png" alt=""><h2>Candidate Login</h2><input type="email" id="u" placeholder="Email" autocomplete="username"><input type="password" id="p" placeholder="Password (6+)" autocomplete="current-password"><p class="err" id="e" role="status"></p><button id="in">Login</button> <button class="alt" id="fp">Password bhool gaye?</button>
+ <details><summary>Naya registration</summary><input type="text" id="nm" placeholder="Aapka naam" maxlength="30"><label>Photo (optional)<input type="file" id="ph" accept="image/*"></label><canvas id="cv" width="170" height="46"></canvas><input type="text" id="cap" placeholder="Captcha likhein"><button id="reg">Account banayein</button></details></div>`;
+ const g=$('#cv').getContext('2d');g.fillStyle='#e8efff';g.fillRect(0,0,170,46);g.font='bold 26px monospace';g.fillStyle='#1e3a8a';[...code].forEach((c,i)=>{g.save();g.translate(18+i*30,32);g.rotate(Math.random()*.6-.3);g.fillText(c,0,0);g.restore()});
+ for(let i=0;i<6;i++){g.strokeStyle='#f59e0b';g.beginPath();g.moveTo(0,Math.random()*46);g.lineTo(170,Math.random()*46);g.stroke()}
+ $('#ph').onchange=async e=>{try{const b=await createImageBitmap(e.target.files[0]),c=document.createElement('canvas'),m=Math.min(b.width,b.height);c.width=c.height=128;c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,128,128);pic=c.toDataURL('image/jpeg',.8)}catch{}};
+ const fail=x=>$('#e')&&($('#e').textContent='Nahi ho paya: '+(x.code||x.message));
+ const mail=()=>$('#u').value.trim().toLowerCase();
+ $('#in').onclick=()=>auth.signInWithEmailAndPassword(mail(),$('#p').value).then(r=>enter(r.user)).catch(fail);
+ $('#reg').onclick=async()=>{
+  if($('#cap').value.trim().toUpperCase()!==code)return $('#e').textContent='Captcha galat hai.';
+  const name=$('#nm').value.trim()||'Student';
+  try{const r=await auth.createUserWithEmailAndPassword(mail(),$('#p').value);await r.user.updateProfile({displayName:name});user=r.user.email;if(pic)put('pic',pic);home()}catch(x){fail(x)}
+ };
+ $('#fp').onclick=()=>auth.sendPasswordResetEmail(mail()).then(()=>$('#e').textContent='Reset link email par bhej diya.').catch(fail);
+};
+let tab='Test';
+const home3=home;
+home=function(){
+ home3();push();
+ const u=auth.currentUser;$('.hero h2').textContent='Namaste, '+(u?.displayName||'Student');
+ $('#out').onclick=()=>auth.signOut().then(loginPage);
+ app.insertAdjacentHTML('beforeend','<div class="box"><h2>Leaderboard</h2><div id="lb">Load ho raha hai…</div></div><nav class="dock">'+['Test','Practice','Analysis','More'].map(t=>`<button data-tab="${t}">${t}</button>`).join('')+'</nav>');
+ const group=el=>{const h=el.querySelector('h2')?.textContent||el.textContent;return el.matches('.hero,.dock')?'':/mock|adhoora/.test(h)?'Test':/practice|khojein/i.test(h)?'Practice':/trend|accuracy|Trophy|Pichhle|Leader/.test(h)?'Analysis':'More'};
+ const show=()=>{[...app.children].forEach(el=>{const x=group(el);el.hidden=x&&x!==tab});all('[data-tab]',b=>b.classList.toggle('on',b.dataset.tab===tab))};
+ all('[data-tab]',b=>b.onclick=()=>{tab=b.dataset.tab;show();scrollTo(0,0)});show();
+ db.ref('leaderboard').orderByChild('score').limitToLast(20).get().then(s=>{const rows=[];s.forEach(c=>{rows.unshift(c.val())});if($('#lb'))$('#lb').innerHTML=rows.map((r,i)=>`<p>${i+1}. ${esc(r.name)} <b>${+r.score}%</b></p>`).join('')||'Abhi koi score nahi.'}).catch(()=>{if($('#lb'))$('#lb').textContent='Leaderboard load nahi hua.'});
+};
+const result3=result;
+result=function(){result3();push()};
