@@ -83,3 +83,41 @@ loginPage=function(){
   try{const r=await auth.createUserWithEmailAndPassword(mail(),p);await r.user.updateProfile({displayName:name});user=r.user.email;if(pic)put('pic',pic);mode='in';home()}catch(x){fail(x);if($('#ok'))$('#ok').disabled=false}
  };
 };
+ERR['auth/wrong-password']='Password galat hai.';ERR['auth/popup-closed-by-user']='Google window band ho gayi.';
+const login5=loginPage;
+loginPage=function(){
+ login5();if(auth.currentUser||mode!=='in')return;
+ $('#u').value=load('lastmail','');
+ $('#fp').insertAdjacentHTML('afterend','<button class="link" id="fu">Email / user name bhool gaye?</button>');
+ $('#fu').onclick=()=>$('#e').textContent='Aapka user name hi aapka email hai. Gmail mein "competitive-exams-by-kaushalji" search karein, ya "Google se login" try karein.';
+};
+const home5=home;
+home=function(){
+ home5();const u=auth.currentUser;if(!u)return;
+ save('lastmail',u.email);
+ const hero=$('.hero .av');if(!hero&&u.photoURL){const im=new Image();im.src=u.photoURL;im.className='av';im.alt='Profile photo';$('.hero').prepend(im)}
+ const google=!u.providerData.some(p=>p.providerId==='password');
+ $('.dock').insertAdjacentHTML('beforebegin',`<div class="box" id="prof"><h2>Meri profile</h2><p>${esc(u.email)}</p><span id="pimg"></span>
+ <label class="show">Naam<input type="text" id="pn" maxlength="30" value="${esc(u.displayName||'')}"></label><button id="ps">Naam save karein</button>
+ <label class="show">Photo badlein<input type="file" id="pf" accept="image/*"></label><button class="alt" id="pr">Photo hatayein</button>
+ ${google?'':'<button class="alt" id="pw">Password reset link bhejein</button>'}
+ <details><summary>Account delete karein</summary><p>Aapka account, score aur cloud data hamesha ke liye mit jayega.</p>${google?'':'<input type="password" id="dp" placeholder="Password likhein">'}<input type="text" id="dc" placeholder="DELETE likhein"><button class="danger" id="del">Account delete karein</button></details><p class="err" id="pm" role="status"></p></div>`);
+ $('#prof').hidden=tab!=='More';
+ $('#pimg').innerHTML='<span></span>';avatar($('#pimg span'));
+ const say=m=>$('#pm')&&($('#pm').textContent=m),fail=x=>say(ERR[x.code]||'Nahi ho paya: '+(x.code||x.message));
+ $('#ps').onclick=()=>{const n=$('#pn').value.trim();if(n.length<2)return say('Naam likhein.');u.updateProfile({displayName:n}).then(home).catch(fail)};
+ $('#pf').onchange=async e=>{try{const b=await createImageBitmap(e.target.files[0]),c=document.createElement('canvas'),m=Math.min(b.width,b.height);c.width=c.height=128;c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,128,128);put('pic',c.toDataURL('image/jpeg',.8));home()}catch{say('Photo nahi khul payi.')}};
+ $('#pr').onclick=()=>{put('pic','');home()};
+ if(!google)$('#pw').onclick=()=>auth.sendPasswordResetEmail(u.email).then(()=>say('Link bhej diya. Spam folder bhi dekhein.')).catch(fail);
+ $('#del').onclick=async()=>{
+  if($('#dc').value.trim()!=='DELETE')return say('Pakka karne ke liye DELETE likhein.');
+  $('#del').disabled=true;
+  try{
+   if(google)await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+   else await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,$('#dp').value));
+   await db.ref('users/'+u.uid).remove();await db.ref('leaderboard/'+u.uid).remove();await u.delete();
+   try{[...SYNC,'run'].forEach(k=>localStorage.removeItem(k+'_'+user));localStorage.removeItem('lastmail')}catch{}
+   mode='reg';loginPage();$('#e').textContent='Account delete ho gaya.';
+  }catch(x){fail(x);if($('#del'))$('#del').disabled=false}
+ };
+};
